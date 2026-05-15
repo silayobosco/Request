@@ -1,51 +1,51 @@
-import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/socket_service.dart';
 
-class RequestProvider extends ChangeNotifier {
+class RequestState {
+  final bool isConnected;
+  final bool isBroadcasting;
+
+  RequestState({required this.isConnected, required this.isBroadcasting});
+
+  RequestState copyWith({bool? isConnected, bool? isBroadcasting}) {
+    return RequestState(
+      isConnected: isConnected ?? this.isConnected,
+      isBroadcasting: isBroadcasting ?? this.isBroadcasting,
+    );
+  }
+}
+
+class RequestNotifier extends StateNotifier<RequestState> {
   final SocketService _socketService = SocketService();
 
-  bool _isConnected = false;
-  bool _isBroadcasting = false;
-
-  bool get isConnected => _isConnected;
-  bool get isBroadcasting => _isBroadcasting;
-
-  RequestProvider() {
+  RequestNotifier() : super(RequestState(isConnected: false, isBroadcasting: false)) {
     _initSocket();
   }
 
   void _initSocket() {
     _socketService.connect(
       onConnect: () {
-        _isConnected = true;
-        notifyListeners();
+        state = state.copyWith(isConnected: true);
       },
       onDisconnect: () {
-        _isConnected = false;
-        notifyListeners();
+        state = state.copyWith(isConnected: false);
       },
       onError: (err) {
-        _isConnected = false;
-        notifyListeners();
+        state = state.copyWith(isConnected: false);
       },
     );
   }
 
   Future<void> broadcastRequest(String category) async {
-    if (!_isConnected) return;
+    if (!state.isConnected) return;
     
-    _isBroadcasting = true;
-    notifyListeners();
+    state = state.copyWith(isBroadcasting: true);
 
     // Simulate network delay for the micro-animation
     await Future.delayed(const Duration(seconds: 2));
-
-    // TODO: Phase 5 - HTTP POST to backend to trigger the PostGIS search 
-    // For now, we simulate success
     print("Broadcasted request for: $category");
 
-    _isBroadcasting = false;
-    notifyListeners();
+    state = state.copyWith(isBroadcasting: false);
   }
 
   @override
@@ -54,3 +54,8 @@ class RequestProvider extends ChangeNotifier {
     super.dispose();
   }
 }
+
+// Expose the provider globally
+final requestProvider = StateNotifierProvider<RequestNotifier, RequestState>((ref) {
+  return RequestNotifier();
+});

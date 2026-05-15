@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
@@ -8,26 +8,24 @@ import 'view_models/request_provider.dart';
 
 void main() {
   runApp(
-    MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => LocaleProvider()),
-        ChangeNotifierProvider(create: (_) => RequestProvider()),
-      ],
-      child: const RequestApp(),
+    // Wrap the entire app in ProviderScope for Riverpod
+    const ProviderScope(
+      child: RequestApp(),
     ),
   );
 }
 
-class RequestApp extends StatelessWidget {
+class RequestApp extends ConsumerWidget {
   const RequestApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final localeProvider = Provider.of<LocaleProvider>(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Watch the locale state
+    final currentLocale = ref.watch(localeProvider);
 
     return MaterialApp(
       title: 'Request App',
-      locale: localeProvider.locale,
+      locale: currentLocale,
       supportedLocales: const [
         Locale('en', ''), // English
         Locale('sw', ''), // Swahili
@@ -54,14 +52,14 @@ class RequestApp extends StatelessWidget {
   }
 }
 
-class CustomerDashboard extends StatelessWidget {
+class CustomerDashboard extends ConsumerWidget {
   const CustomerDashboard({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final localeProvider = Provider.of<LocaleProvider>(context, listen: false);
-    final requestProvider = Provider.of<RequestProvider>(context);
+    // Watch the RequestState 
+    final requestState = ref.watch(requestProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -77,10 +75,10 @@ class CustomerDashboard extends StatelessWidget {
               height: 12,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: requestProvider.isConnected ? Colors.greenAccent : Colors.redAccent,
+                color: requestState.isConnected ? Colors.greenAccent : Colors.redAccent,
                 boxShadow: [
                   BoxShadow(
-                    color: (requestProvider.isConnected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.5),
+                    color: (requestState.isConnected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.5),
                     blurRadius: 8,
                     spreadRadius: 2,
                   ),
@@ -92,7 +90,8 @@ class CustomerDashboard extends StatelessWidget {
             icon: const Icon(Icons.language),
             tooltip: l10n.switchLanguage,
             onPressed: () {
-              localeProvider.toggleLocale();
+              // Read the notifier to trigger a state change without rebuilding this specific widget for the function call
+              ref.read(localeProvider.notifier).toggleLocale();
             },
           ),
         ],
@@ -106,22 +105,22 @@ class CustomerDashboard extends StatelessWidget {
               duration: const Duration(milliseconds: 300),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: requestProvider.isBroadcasting 
+                color: requestState.isBroadcasting 
                     ? const Color(0xFF3B82F6).withOpacity(0.1) 
                     : Colors.white.withOpacity(0.05),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: requestProvider.isBroadcasting 
+                  color: requestState.isBroadcasting 
                       ? const Color(0xFF3B82F6).withOpacity(0.5) 
                       : Colors.white.withOpacity(0.1)
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: requestProvider.isBroadcasting 
+                    color: requestState.isBroadcasting 
                         ? const Color(0xFF3B82F6).withOpacity(0.2) 
                         : Colors.black.withOpacity(0.2),
-                    blurRadius: requestProvider.isBroadcasting ? 20 : 10,
-                    spreadRadius: requestProvider.isBroadcasting ? 5 : 2,
+                    blurRadius: requestState.isBroadcasting ? 20 : 10,
+                    spreadRadius: requestState.isBroadcasting ? 5 : 2,
                   ),
                 ],
               ),
@@ -130,11 +129,11 @@ class CustomerDashboard extends StatelessWidget {
                   Icon(
                     Icons.radar, 
                     size: 64, 
-                    color: requestProvider.isBroadcasting ? Colors.white : const Color(0xFF3B82F6)
+                    color: requestState.isBroadcasting ? Colors.white : const Color(0xFF3B82F6)
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    requestProvider.isBroadcasting ? l10n.searchVendors : "Ready to Broadcast",
+                    requestState.isBroadcasting ? l10n.searchVendors : "Ready to Broadcast",
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -142,13 +141,13 @@ class CustomerDashboard extends StatelessWidget {
             ),
             const SizedBox(height: 48),
             ElevatedButton.icon(
-              onPressed: requestProvider.isBroadcasting || !requestProvider.isConnected
+              onPressed: requestState.isBroadcasting || !requestState.isConnected
                   ? null
                   : () {
                       // Broadcast a sample category (e.g., Gas Cylinder)
-                      requestProvider.broadcastRequest('gas_cylinder');
+                      ref.read(requestProvider.notifier).broadcastRequest('gas_cylinder');
                     },
-              icon: requestProvider.isBroadcasting
+              icon: requestState.isBroadcasting
                   ? const SizedBox(
                       width: 20,
                       height: 20,

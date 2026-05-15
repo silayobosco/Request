@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class LocaleProvider extends ChangeNotifier {
-  Locale _locale = const Locale('en');
-
-  Locale get locale => _locale;
+class LocaleNotifier extends StateNotifier<Locale> {
+  LocaleNotifier() : super(const Locale('en'));
 
   void setLocale(Locale locale) {
     if (!['en', 'sw'].contains(locale.languageCode)) return;
-    _locale = locale;
-    notifyListeners();
+    state = locale;
   }
 
   void toggleLocale() {
-    _locale = _locale.languageCode == 'en' ? const Locale('sw') : const Locale('en');
-    notifyListeners();
+    state = state.languageCode == 'en' ? const Locale('sw') : const Locale('en');
   }
 }
+
+// Expose the provider globally
+final localeProvider = StateNotifierProvider<LocaleNotifier, Locale>((ref) {
+  return LocaleNotifier();
+});
