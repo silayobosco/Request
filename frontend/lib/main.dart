@@ -4,12 +4,14 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'view_models/locale_provider.dart';
+import 'view_models/request_provider.dart';
 
 void main() {
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        ChangeNotifierProvider(create: (_) => RequestProvider()),
       ],
       child: const RequestApp(),
     ),
@@ -59,6 +61,7 @@ class CustomerDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final localeProvider = Provider.of<LocaleProvider>(context, listen: false);
+    final requestProvider = Provider.of<RequestProvider>(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -66,6 +69,25 @@ class CustomerDashboard extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
+          // Connection Status Indicator
+          Center(
+            child: Container(
+              margin: const EdgeInsets.only(right: 16),
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: requestProvider.isConnected ? Colors.greenAccent : Colors.redAccent,
+                boxShadow: [
+                  BoxShadow(
+                    color: (requestProvider.isConnected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.5),
+                    blurRadius: 8,
+                    spreadRadius: 2,
+                  ),
+                ],
+              ),
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.language),
             tooltip: l10n.switchLanguage,
@@ -79,27 +101,40 @@ class CustomerDashboard extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Mock Glassmorphism Card
-            Container(
+            // Glassmorphism Card with Pulse Animation logic
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.05),
+                color: requestProvider.isBroadcasting 
+                    ? const Color(0xFF3B82F6).withOpacity(0.1) 
+                    : Colors.white.withOpacity(0.05),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
+                border: Border.all(
+                  color: requestProvider.isBroadcasting 
+                      ? const Color(0xFF3B82F6).withOpacity(0.5) 
+                      : Colors.white.withOpacity(0.1)
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
-                    blurRadius: 10,
-                    spreadRadius: 2,
+                    color: requestProvider.isBroadcasting 
+                        ? const Color(0xFF3B82F6).withOpacity(0.2) 
+                        : Colors.black.withOpacity(0.2),
+                    blurRadius: requestProvider.isBroadcasting ? 20 : 10,
+                    spreadRadius: requestProvider.isBroadcasting ? 5 : 2,
                   ),
                 ],
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.radar, size: 64, color: Color(0xFF3B82F6)),
+                  Icon(
+                    Icons.radar, 
+                    size: 64, 
+                    color: requestProvider.isBroadcasting ? Colors.white : const Color(0xFF3B82F6)
+                  ),
                   const SizedBox(height: 16),
                   Text(
-                    l10n.searchVendors,
+                    requestProvider.isBroadcasting ? l10n.searchVendors : "Ready to Broadcast",
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
                   ),
                 ],
@@ -107,10 +142,19 @@ class CustomerDashboard extends StatelessWidget {
             ),
             const SizedBox(height: 48),
             ElevatedButton.icon(
-              onPressed: () {
-                // TODO: Implement Broadcast
-              },
-              icon: const Icon(Icons.broadcast_on_personal),
+              onPressed: requestProvider.isBroadcasting || !requestProvider.isConnected
+                  ? null
+                  : () {
+                      // Broadcast a sample category (e.g., Gas Cylinder)
+                      requestProvider.broadcastRequest('gas_cylinder');
+                    },
+              icon: requestProvider.isBroadcasting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.broadcast_on_personal),
               label: Text(l10n.broadcastRequest),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFF43F5E), // Vibrant Coral
@@ -120,6 +164,7 @@ class CustomerDashboard extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30),
                 ),
+                disabledBackgroundColor: Colors.grey.withOpacity(0.3),
               ),
             ),
           ],
