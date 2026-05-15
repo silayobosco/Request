@@ -1,0 +1,9 @@
+{
+  "appTitle": "Request",
+  "@appTitle": {
+    "description": "The title of the application"
+  },
+  "searchVendors": "Searching for Nearby Vendors...",
+  "broadcastRequest": "Broadcast Request",
+  "switchLanguage": "Switch Language"
+}
