@@ -27,7 +27,7 @@ export class RequestController {
       }
 
       // 1. Find Nearby Vendors using PostGIS
-      const radius = radiusInMeters || 5000; // Default 5km radius
+      const radius = radiusInMeters || 15000; // Increased to 15km for easier testing
       const nearbyVendors = await this.vendorRepository.findNearbyVendors(
         longitude,
         latitude,
@@ -41,7 +41,6 @@ export class RequestController {
       }
 
       // Filter to only vendors who are currently online via WebSocket
-      // In a real app, you might ping offline vendors via push notification instead.
       const onlineVendors = nearbyVendors.filter(v => 
         this.socketManager.isVendorOnline(v.id)
       );

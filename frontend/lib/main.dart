@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'view_models/locale_provider.dart';
 import 'view_models/request_provider.dart';
 
 void main() {
   runApp(
-    // Wrap the entire app in ProviderScope for Riverpod
     const ProviderScope(
       child: RequestApp(),
     ),
@@ -20,15 +20,15 @@ class RequestApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Watch the locale state
     final currentLocale = ref.watch(localeProvider);
 
     return MaterialApp(
-      title: 'Request App',
+      title: 'Request',
+      debugShowCheckedModeBanner: false,
       locale: currentLocale,
       supportedLocales: const [
-        Locale('en', ''), // English
-        Locale('sw', ''), // Swahili
+        Locale('en', ''),
+        Locale('sw', ''),
       ],
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -39,16 +39,29 @@ class RequestApp extends ConsumerWidget {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0F172A), // Deep Obsidian
+        scaffoldBackgroundColor: const Color(0xFF0F172A),
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF3B82F6), // Electric Neon Blue
-          secondary: Color(0xFFF43F5E), // Vibrant Coral
+          primary: Color(0xFF3B82F6),
+          secondary: Color(0xFFF43F5E),
           surface: Color(0xFF1E293B),
         ),
         textTheme: GoogleFonts.outfitTextTheme(ThemeData.dark().textTheme),
       ),
-      home: const CustomerDashboard(),
+      home: const MainNavigation(),
     );
+  }
+}
+
+class MainNavigation extends ConsumerWidget {
+  const MainNavigation({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requestState = ref.watch(requestProvider);
+    
+    return requestState.isVendorMode 
+        ? const VendorDashboard() 
+        : const CustomerDashboard();
   }
 }
 
@@ -58,41 +71,22 @@ class CustomerDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    // Watch the RequestState 
     final requestState = ref.watch(requestProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.appTitle),
         backgroundColor: Colors.transparent,
-        elevation: 0,
         actions: [
-          // Connection Status Indicator
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(right: 16),
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: requestState.isConnected ? Colors.greenAccent : Colors.redAccent,
-                boxShadow: [
-                  BoxShadow(
-                    color: (requestState.isConnected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.5),
-                    blurRadius: 8,
-                    spreadRadius: 2,
-                  ),
-                ],
-              ),
-            ),
+          _ConnectionIndicator(isConnected: requestState.isConnected),
+          IconButton(
+            icon: const Icon(Icons.storefront),
+            tooltip: "Switch to Vendor Mode",
+            onPressed: () => ref.read(requestProvider.notifier).toggleMode(),
           ),
           IconButton(
             icon: const Icon(Icons.language),
-            tooltip: l10n.switchLanguage,
-            onPressed: () {
-              // Read the notifier to trigger a state change without rebuilding this specific widget for the function call
-              ref.read(localeProvider.notifier).toggleLocale();
-            },
+            onPressed: () => ref.read(localeProvider.notifier).toggleLocale(),
           ),
         ],
       ),
@@ -100,75 +94,167 @@ class CustomerDashboard extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Glassmorphism Card with Pulse Animation logic
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: requestState.isBroadcasting 
-                    ? const Color(0xFF3B82F6).withOpacity(0.1) 
-                    : Colors.white.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: requestState.isBroadcasting 
-                      ? const Color(0xFF3B82F6).withOpacity(0.5) 
-                      : Colors.white.withOpacity(0.1)
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: requestState.isBroadcasting 
-                        ? const Color(0xFF3B82F6).withOpacity(0.2) 
-                        : Colors.black.withOpacity(0.2),
-                    blurRadius: requestState.isBroadcasting ? 20 : 10,
-                    spreadRadius: requestState.isBroadcasting ? 5 : 2,
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.radar, 
-                    size: 64, 
-                    color: requestState.isBroadcasting ? Colors.white : const Color(0xFF3B82F6)
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    requestState.isBroadcasting ? l10n.searchVendors : (requestState.lastMessage ?? "Ready to Broadcast"),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-                  ),
-                ],
-              ),
+            _RadarCard(
+              isBroadcasting: requestState.isBroadcasting,
+              title: requestState.isBroadcasting 
+                  ? l10n.searchVendors 
+                  : (requestState.lastMessage ?? "Ready to Broadcast"),
             ),
             const SizedBox(height: 48),
             ElevatedButton.icon(
               onPressed: requestState.isBroadcasting || !requestState.isConnected
                   ? null
-                  : () {
-                      // Broadcast a sample category (e.g., Gas Cylinder)
-                      ref.read(requestProvider.notifier).broadcastRequest('gas_cylinder');
-                    },
+                  : () => ref.read(requestProvider.notifier).broadcastRequest('gas_cylinder'),
               icon: requestState.isBroadcasting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.broadcast_on_personal),
               label: Text(l10n.broadcastRequest),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFF43F5E), // Vibrant Coral
+                backgroundColor: const Color(0xFFF43F5E),
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                disabledBackgroundColor: Colors.grey.withOpacity(0.3),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class VendorDashboard extends ConsumerWidget {
+  const VendorDashboard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requestState = ref.watch(requestProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Vendor Mode"),
+        backgroundColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.person),
+          onPressed: () => ref.read(requestProvider.notifier).toggleMode(),
+        ),
+        actions: [
+          _ConnectionIndicator(isConnected: requestState.isConnected),
+          Switch(
+            value: requestState.isOnline,
+            onChanged: (_) => ref.read(requestProvider.notifier).toggleOnline(),
+            activeColor: Colors.greenAccent,
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _RadarCard(
+              isBroadcasting: requestState.isOnline,
+              title: requestState.isOnline ? "Online & Waiting for Demand" : "Offline",
+              icon: Icons.sensors,
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text("Active Demands", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                if (requestState.incomingRequests.isNotEmpty)
+                  TextButton(
+                    onPressed: () => ref.read(requestProvider.notifier).clearRequests(),
+                    child: const Text("Clear"),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: requestState.incomingRequests.isEmpty
+                  ? const Center(child: Text("No requests nearby yet.", style: TextStyle(color: Colors.grey)))
+                  : ListView.builder(
+                      itemCount: requestState.incomingRequests.length,
+                      itemBuilder: (context, index) {
+                        final req = requestState.incomingRequests[index];
+                        return Card(
+                          color: const Color(0xFF1E293B),
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                          child: ListTile(
+                            leading: const CircleAvatar(backgroundColor: Color(0xFF3B82F6), child: Icon(Icons.shopping_bag, color: Colors.white)),
+                            title: Text("New ${req['category']} Request!", style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text("ID: ${req['requestId']}"),
+                            trailing: ElevatedButton(
+                              onPressed: () {},
+                              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                              child: const Text("Accept"),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ConnectionIndicator extends StatelessWidget {
+  final bool isConnected;
+  const _ConnectionIndicator({required this.isConnected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.only(right: 16),
+        width: 12, height: 12,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isConnected ? Colors.greenAccent : Colors.redAccent,
+          boxShadow: [
+            BoxShadow(
+              color: (isConnected ? Colors.greenAccent : Colors.redAccent).withOpacity(0.5),
+              blurRadius: 8, spreadRadius: 2,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RadarCard extends StatelessWidget {
+  final bool isBroadcasting;
+  final String title;
+  final IconData icon;
+
+  const _RadarCard({
+    required this.isBroadcasting,
+    required this.title,
+    this.icon = Icons.radar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: isBroadcasting ? const Color(0xFF3B82F6).withOpacity(0.1) : Colors.white.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: isBroadcasting ? const Color(0xFF3B82F6).withOpacity(0.5) : Colors.white.withOpacity(0.1)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 64, color: isBroadcasting ? Colors.white : const Color(0xFF3B82F6)),
+          const SizedBox(height: 16),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+        ],
       ),
     );
   }

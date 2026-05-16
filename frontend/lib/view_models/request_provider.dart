@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import '../services/socket_service.dart';
@@ -7,23 +8,35 @@ import '../services/location_service.dart';
 class RequestState {
   final bool isConnected;
   final bool isBroadcasting;
+  final bool isVendorMode;
+  final bool isOnline; // For Vendor
   final String? lastMessage;
+  final List<dynamic> incomingRequests; // Demands received as vendor
 
   RequestState({
     required this.isConnected, 
     required this.isBroadcasting,
+    required this.isVendorMode,
+    required this.isOnline,
     this.lastMessage,
+    required this.incomingRequests,
   });
 
   RequestState copyWith({
     bool? isConnected, 
     bool? isBroadcasting,
+    bool? isVendorMode,
+    bool? isOnline,
     String? lastMessage,
+    List<dynamic>? incomingRequests,
   }) {
     return RequestState(
       isConnected: isConnected ?? this.isConnected,
       isBroadcasting: isBroadcasting ?? this.isBroadcasting,
+      isVendorMode: isVendorMode ?? this.isVendorMode,
+      isOnline: isOnline ?? this.isOnline,
       lastMessage: lastMessage ?? this.lastMessage,
+      incomingRequests: incomingRequests ?? this.incomingRequests,
     );
   }
 }
@@ -31,11 +44,15 @@ class RequestState {
 class RequestNotifier extends StateNotifier<RequestState> {
   final SocketService _socketService = SocketService();
   final LocationService _locationService = LocationService();
-  
-  // Base URL for the backend
   final String _baseUrl = 'http://192.168.1.117:3000';
 
-  RequestNotifier() : super(RequestState(isConnected: false, isBroadcasting: false)) {
+  RequestNotifier() : super(RequestState(
+    isConnected: false, 
+    isBroadcasting: false, 
+    isVendorMode: false,
+    isOnline: false,
+    incomingRequests: [],
+  )) {
     _initSocket();
   }
 
@@ -43,14 +60,43 @@ class RequestNotifier extends StateNotifier<RequestState> {
     _socketService.connect(
       onConnect: () {
         state = state.copyWith(isConnected: true);
+        if (state.isVendorMode && state.isOnline) {
+          _identifyAsVendor();
+        }
       },
       onDisconnect: () {
-        state = state.copyWith(isConnected: false);
+        state = state.copyWith(isConnected: false, isOnline: false);
       },
       onError: (err) {
         state = state.copyWith(isConnected: false);
       },
+      onNewDemand: (data) {
+        // Add to incoming requests list
+        state = state.copyWith(
+          incomingRequests: [data, ...state.incomingRequests],
+        );
+      },
     );
+  }
+
+  void toggleMode() {
+    state = state.copyWith(isVendorMode: !state.isVendorMode);
+  }
+
+  void toggleOnline() {
+    if (!state.isConnected) return;
+    
+    final newStatus = !state.isOnline;
+    state = state.copyWith(isOnline: newStatus);
+
+    if (newStatus) {
+      _identifyAsVendor();
+    }
+  }
+
+  void _identifyAsVendor() {
+    // For demo, we identify as one of our seeded vendors
+    _socketService.identifyAsVendor('vendor_gas_123'); 
   }
 
   Future<void> broadcastRequest(String category) async {
@@ -62,17 +108,14 @@ class RequestNotifier extends StateNotifier<RequestState> {
     state = state.copyWith(isBroadcasting: true, lastMessage: "Locating you...");
 
     try {
-      // 1. Get Real GPS Coordinates
       final position = await _locationService.getCurrentLocation();
-      
       state = state.copyWith(lastMessage: "Broadcasting demand...");
 
-      // 2. Make Real HTTP POST Request to Backend
       final response = await http.post(
         Uri.parse('$_baseUrl/api/requests'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'customerId': 'customer_123', // Hardcoded for now
+          'customerId': 'customer_123',
           'longitude': position.longitude,
           'latitude': position.latitude,
           'category': category,
@@ -82,25 +125,20 @@ class RequestNotifier extends StateNotifier<RequestState> {
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        final count = data['vendorsNotifiedCount'];
         state = state.copyWith(
           isBroadcasting: false,
-          lastMessage: "Request sent! $count vendors notified nearby.",
+          lastMessage: "Request sent! ${data['vendorsNotifiedCount']} vendors notified.",
         );
       } else {
-        final errorData = jsonDecode(response.body);
-        state = state.copyWith(
-          isBroadcasting: false,
-          lastMessage: errorData['message'] ?? "No vendors found in your area.",
-        );
+        state = state.copyWith(isBroadcasting: false, lastMessage: "No vendors found.");
       }
     } catch (e) {
-      print("Error during broadcast: $e");
-      state = state.copyWith(
-        isBroadcasting: false, 
-        lastMessage: "Error: ${e.toString()}",
-      );
+      state = state.copyWith(isBroadcasting: false, lastMessage: "Error: $e");
     }
+  }
+
+  void clearRequests() {
+    state = state.copyWith(incomingRequests: []);
   }
 
   @override
