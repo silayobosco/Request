@@ -154,20 +154,41 @@ class CustomerDashboard extends ConsumerWidget {
   }
 }
 
-class _CategoryGrid extends StatelessWidget {
+class _CategoryGrid extends ConsumerStatefulWidget {
   final Function(String) onSelect;
   const _CategoryGrid({required this.onSelect});
 
   @override
+  ConsumerState<_CategoryGrid> createState() => _CategoryGridState();
+}
+
+class _CategoryGridState extends ConsumerState<_CategoryGrid> {
+  Map<String, dynamic>? _groupedCategories;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchCategories();
+  }
+
+  Future<void> _fetchCategories() async {
+    try {
+      final response = await http.get(Uri.parse('http://192.168.1.117:3000/api/catalog/categories'));
+      if (response.statusCode == 200) {
+        setState(() {
+          _groupedCategories = jsonDecode(response.body);
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      print("Error fetching categories: $e");
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final categories = [
-      {'id': 'gas_cylinder', 'name': 'Gas Cylinder', 'icon': Icons.local_gas_station},
-      {'id': 'grocery', 'name': 'Grocery', 'icon': Icons.shopping_basket},
-      {'id': 'construction', 'name': 'Construction', 'icon': Icons.build},
-      {'id': 'electronics', 'name': 'Electronics', 'icon': Icons.electrical_services},
-      {'id': 'water', 'name': 'Water', 'icon': Icons.water_drop},
-      {'id': 'pharmacy', 'name': 'Pharmacy', 'icon': Icons.local_pharmacy},
-    ];
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
 
     return Padding(
       padding: const EdgeInsets.all(16.0),
@@ -177,32 +198,53 @@ class _CategoryGrid extends StatelessWidget {
           const Text("What do you need?", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
           Expanded(
-            child: GridView.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-              ),
-              itemCount: categories.length,
+            child: ListView.builder(
+              itemCount: _groupedCategories!.keys.length,
               itemBuilder: (context, index) {
-                final cat = categories[index];
-                return InkWell(
-                  onTap: () => onSelect(cat['id'] as String),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E293B),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: Colors.white.withOpacity(0.1)),
+                final groupName = _groupedCategories!.keys.elementAt(index);
+                final categories = _groupedCategories![groupName] as List;
+                
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Text(groupName, style: TextStyle(color: Colors.blueAccent.withOpacity(0.7), fontWeight: FontWeight.bold, fontSize: 14)),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(cat['icon'] as IconData, size: 48, color: const Color(0xFF3B82F6)),
-                        const SizedBox(height: 12),
-                        Text(cat['name'] as String, style: const TextStyle(fontWeight: FontWeight.bold)),
-                      ],
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                        childAspectRatio: 1.2,
+                      ),
+                      itemCount: categories.length,
+                      itemBuilder: (context, idx) {
+                        final cat = categories[idx];
+                        return InkWell(
+                          onTap: () => widget.onSelect(cat['id'] as String),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1E293B),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.white.withOpacity(0.1)),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                _getIcon(cat['icon_name']),
+                                const SizedBox(height: 8),
+                                Text(cat['name'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
+                    const SizedBox(height: 24),
+                  ],
                 );
               },
             ),
@@ -210,6 +252,20 @@ class _CategoryGrid extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _getIcon(String? name) {
+    IconData icon;
+    switch (name) {
+      case 'local_gas_station': icon = Icons.local_gas_station; break;
+      case 'shopping_basket': icon = Icons.shopping_basket; break;
+      case 'build': icon = Icons.build; break;
+      case 'electrical_services': icon = Icons.electrical_services; break;
+      case 'water_drop': icon = Icons.water_drop; break;
+      case 'local_pharmacy': icon = Icons.local_pharmacy; break;
+      default: icon = Icons.category;
+    }
+    return Icon(icon, size: 32, color: const Color(0xFF3B82F6));
   }
 }
 
@@ -224,6 +280,24 @@ class _RequestDetailsForm extends StatefulWidget {
 
 class _RequestDetailsFormState extends State<_RequestDetailsForm> {
   final _controller = TextEditingController();
+  List<String> _suggestions = [];
+
+  Future<void> _fetchSuggestions(String query) async {
+    if (query.length < 2) {
+      setState(() => _suggestions = []);
+      return;
+    }
+    try {
+      final response = await http.get(Uri.parse('http://192.168.1.117:3000/api/catalog/search?q=$query&categoryId=${widget.category}'));
+      if (response.statusCode == 200) {
+        setState(() {
+          _suggestions = List<String>.from(jsonDecode(response.body));
+        });
+      }
+    } catch (e) {
+      print("Error fetching suggestions: $e");
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,20 +306,40 @@ class _RequestDetailsFormState extends State<_RequestDetailsForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text("Details for ${widget.category}", style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          Text("Details for ${widget.category.replaceAll('_', ' ')}", style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          const Text("Be specific (e.g. '15kg Oryx Cylinder', 'Red Onions 1kg')", style: TextStyle(color: Colors.grey)),
+          const Text("Search for a product or type a new one", style: TextStyle(color: Colors.grey)),
           const SizedBox(height: 24),
           TextField(
             controller: _controller,
-            maxLines: 3,
+            onChanged: _fetchSuggestions,
             decoration: InputDecoration(
-              hintText: "Type your requirements here...",
+              hintText: "e.g. Oryx 15kg...",
               filled: true,
               fillColor: const Color(0xFF1E293B),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+              prefixIcon: const Icon(Icons.search),
             ),
           ),
+          if (_suggestions.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E293B),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Column(
+                children: _suggestions.map((s) => ListTile(
+                  title: Text(s),
+                  onTap: () {
+                    setState(() {
+                      _controller.text = s;
+                      _suggestions = [];
+                    });
+                  },
+                )).toList(),
+              ),
+            ),
           const Spacer(),
           SizedBox(
             width: double.infinity,
@@ -264,6 +358,7 @@ class _RequestDetailsFormState extends State<_RequestDetailsForm> {
     );
   }
 }
+
 
 
 class VendorDashboard extends StatefulWidget {

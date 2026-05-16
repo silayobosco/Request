@@ -6,6 +6,7 @@ import * as dotenv from 'dotenv';
 import { SocketManager } from './socket/socket.manager';
 import { createRequestRoutes } from './routes/request.routes';
 import { RequestController } from './controllers/request.controller';
+import { CatalogController } from './controllers/catalog.controller';
 
 dotenv.config();
 
@@ -33,9 +34,12 @@ const socketManager = new SocketManager(io);
 
 // Initialize Controllers
 const requestController = new RequestController(pool, socketManager);
+const catalogController = new CatalogController(pool);
 
 // Register Routes
 app.use('/api/requests', createRequestRoutes(requestController));
+app.get('/api/catalog/search', catalogController.searchCatalog);
+app.get('/api/catalog/categories', catalogController.getCategories);
 
 // Health check route
 app.get('/health', (req, res) => {

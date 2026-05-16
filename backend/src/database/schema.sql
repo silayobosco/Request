@@ -1,6 +1,24 @@
 -- Enable PostGIS Extension
 CREATE EXTENSION IF NOT EXISTS postgis;
 
+-- Categories Table (Gas, Grocery, etc.)
+CREATE TABLE categories (
+    id VARCHAR(50) PRIMARY KEY, -- e.g., 'gas_cylinder'
+    name VARCHAR(100) NOT NULL,
+    group_name VARCHAR(100) NOT NULL, -- e.g., 'Energy', 'Food & Drink'
+    icon_name VARCHAR(50) -- Flutter icon name
+);
+
+-- Master Product Dictionary (to avoid typos)
+CREATE TABLE master_products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    category_id VARCHAR(50) REFERENCES categories(id),
+    name VARCHAR(255) NOT NULL,
+    search_vector tsvector, -- For future full-text search
+    UNIQUE(category_id, name)
+);
+
+
 -- Enum for vendor status
 CREATE TYPE vendor_status AS ENUM ('ACTIVE', 'OFFLINE', 'BUSY');
 
