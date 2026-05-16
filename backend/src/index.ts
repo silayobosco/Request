@@ -2,9 +2,12 @@ import express from 'express';
 import http from 'http';
 import { Server } from 'socket.io';
 import { Pool } from 'pg';
+import * as dotenv from 'dotenv';
 import { SocketManager } from './socket/socket.manager';
 import { createRequestRoutes } from './routes/request.routes';
 import { RequestController } from './controllers/request.controller';
+
+dotenv.config();
 
 const app = express();
 app.use(express.json());

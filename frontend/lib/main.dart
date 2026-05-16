@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
+import 'l10n/app_localizations.dart';
 import 'view_models/locale_provider.dart';
 import 'view_models/request_provider.dart';
 
@@ -133,8 +133,9 @@ class CustomerDashboard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    requestState.isBroadcasting ? l10n.searchVendors : "Ready to Broadcast",
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+                    requestState.isBroadcasting ? l10n.searchVendors : (requestState.lastMessage ?? "Ready to Broadcast"),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
                   ),
                 ],
               ),

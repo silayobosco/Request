@@ -2,7 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>This app needs access to location when open to find nearby vendors.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>This app needs access to location to notify you about nearby demand requests.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
+
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>

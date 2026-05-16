@@ -17,7 +17,7 @@ export class RequestController {
    * 2. Generates deep links for logistics.
    * 3. Broadcasts the request to those vendors.
    */
-  public async createRequest = async (req: Request, res: Response): Promise<void> => {
+  public createRequest = async (req: Request, res: Response): Promise<void> => {
     try {
       const { customerId, longitude, latitude, category, radiusInMeters } = req.body;
 
