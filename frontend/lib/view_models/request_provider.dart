@@ -10,14 +10,18 @@ class RequestState {
   final bool isBroadcasting;
   final bool isVendorMode;
   final bool isOnline; // For Vendor
+  final String? selectedCategory;
+  final String? requestDetails;
   final String? lastMessage;
-  final List<dynamic> incomingRequests; // Demands received as vendor
+  final List<dynamic> incomingRequests; 
 
   RequestState({
     required this.isConnected, 
     required this.isBroadcasting,
     required this.isVendorMode,
     required this.isOnline,
+    this.selectedCategory,
+    this.requestDetails,
     this.lastMessage,
     required this.incomingRequests,
   });
@@ -27,6 +31,8 @@ class RequestState {
     bool? isBroadcasting,
     bool? isVendorMode,
     bool? isOnline,
+    String? selectedCategory,
+    String? requestDetails,
     String? lastMessage,
     List<dynamic>? incomingRequests,
   }) {
@@ -35,6 +41,8 @@ class RequestState {
       isBroadcasting: isBroadcasting ?? this.isBroadcasting,
       isVendorMode: isVendorMode ?? this.isVendorMode,
       isOnline: isOnline ?? this.isOnline,
+      selectedCategory: selectedCategory ?? this.selectedCategory,
+      requestDetails: requestDetails ?? this.requestDetails,
       lastMessage: lastMessage ?? this.lastMessage,
       incomingRequests: incomingRequests ?? this.incomingRequests,
     );
@@ -94,6 +102,23 @@ class RequestNotifier extends StateNotifier<RequestState> {
     }
   }
 
+  void setCategory(String category) {
+    state = state.copyWith(selectedCategory: category);
+  }
+
+  void setDetails(String details) {
+    state = state.copyWith(requestDetails: details);
+  }
+
+  void resetRequest() {
+    state = state.copyWith(
+      selectedCategory: null,
+      requestDetails: null,
+      isBroadcasting: false,
+      lastMessage: null,
+    );
+  }
+
   void _identifyAsVendor() {
     // Identify as 'Makumbusho Gas Point' from our database
     _socketService.identifyAsVendor('5e4fcc6b-b907-4cf1-820e-f33e28f2d47e'); 
@@ -113,9 +138,10 @@ class RequestNotifier extends StateNotifier<RequestState> {
     state = state.copyWith(incomingRequests: updatedRequests);
   }
 
-  Future<void> broadcastRequest(String category) async {
-    if (!state.isConnected) {
-      state = state.copyWith(lastMessage: "Not connected to server");
+  Future<void> broadcastRequest() async {
+    final category = state.selectedCategory;
+    if (category == null || !state.isConnected) {
+      state = state.copyWith(lastMessage: "Please select a category first");
       return;
     }
     
@@ -133,6 +159,7 @@ class RequestNotifier extends StateNotifier<RequestState> {
           'longitude': position.longitude,
           'latitude': position.latitude,
           'category': category,
+          'details': state.requestDetails,
           'radiusInMeters': 5000,
         }),
       );

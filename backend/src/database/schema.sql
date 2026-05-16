@@ -11,10 +11,25 @@ CREATE TABLE vendors (
     phone_number VARCHAR(50) NOT NULL UNIQUE,
     category VARCHAR(100) NOT NULL, -- e.g., 'gas_cylinder', 'fast_food'
     status vendor_status DEFAULT 'OFFLINE',
-    location GEOMETRY(Point, 4326) NOT NULL, -- SRID 4326 is standard longitude/latitude
+    bio TEXT,
+    rating DECIMAL(3,2) DEFAULT 5.0,
+    location GEOMETRY(Point, 4326) NOT NULL,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Products Table (What vendors sell)
+CREATE TABLE products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    vendor_id UUID REFERENCES vendors(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    description TEXT,
+    price DECIMAL(12,2),
+    is_available BOOLEAN DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Create a spatial index for blazing-fast geographic queries
 CREATE INDEX vendors_location_gix ON vendors USING GIST (location);
+CREATE INDEX idx_products_vendor ON products(vendor_id);
+

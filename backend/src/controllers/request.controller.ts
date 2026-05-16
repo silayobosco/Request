@@ -19,12 +19,14 @@ export class RequestController {
    */
   public createRequest = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { customerId, longitude, latitude, category, radiusInMeters } = req.body;
+      const { customerId, longitude, latitude, category, details, radiusInMeters } = req.body;
 
       if (!longitude || !latitude || !category) {
         res.status(400).json({ error: 'longitude, latitude, and category are required' });
         return;
       }
+
+      console.log(`[New Request] Category: ${category}, Details: ${details}`);
 
       // 1. Find Nearby Vendors using PostGIS
       const radius = radiusInMeters || 15000; // Increased to 15km for easier testing
@@ -55,10 +57,10 @@ export class RequestController {
         requestId,
         customerId,
         category,
+        details,
         customerLocation: { longitude, latitude },
         message: `New request for ${category}!`,
         // Send them a bolt deep link to easily route to the customer if they accept
-        // Assuming vendor has no coordinates stored in memory, we just send a map link to the customer
         navigationLink: DeepLinkService.getGoogleMapsRoute(latitude, longitude)
       };
 
