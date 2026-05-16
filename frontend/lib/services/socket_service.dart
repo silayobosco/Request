@@ -39,7 +39,14 @@ class SocketService {
 
   /// Tells the server that this socket belongs to a specific vendor
   void identifyAsVendor(String vendorId) {
-    socket.emit('identify_vendor', {'vendorId': vendorId});
+    socket.emit('register_vendor', vendorId);
+  }
+
+  void acceptRequest(String requestId, String vendorId) {
+    socket.emit('accept_request', {
+      'requestId': requestId,
+      'vendorId': vendorId,
+    });
   }
 
   void disconnect() {

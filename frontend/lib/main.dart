@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_gen/gen_l10n/app_localizations.dart';
 import 'l10n/app_localizations.dart';
 import 'view_models/locale_provider.dart';
 import 'view_models/request_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 void main() {
   runApp(
@@ -177,19 +177,34 @@ class VendorDashboard extends ConsumerWidget {
                       itemCount: requestState.incomingRequests.length,
                       itemBuilder: (context, index) {
                         final req = requestState.incomingRequests[index];
+                        final bool isAccepted = req['isAccepted'] ?? false;
+
                         return Card(
-                          color: const Color(0xFF1E293B),
+                          color: isAccepted ? const Color(0xFF065F46) : const Color(0xFF1E293B),
                           margin: const EdgeInsets.only(bottom: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                           child: ListTile(
-                            leading: const CircleAvatar(backgroundColor: Color(0xFF3B82F6), child: Icon(Icons.shopping_bag, color: Colors.white)),
-                            title: Text("New ${req['category']} Request!", style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text("ID: ${req['requestId']}"),
-                            trailing: ElevatedButton(
-                              onPressed: () {},
-                              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-                              child: const Text("Accept"),
+                            leading: CircleAvatar(
+                              backgroundColor: isAccepted ? Colors.greenAccent : const Color(0xFF3B82F6),
+                              child: Icon(isAccepted ? Icons.check : Icons.shopping_bag, color: Colors.white)
                             ),
+                            title: Text(
+                              isAccepted ? "Order Accepted!" : "New ${req['category']} Request!", 
+                              style: const TextStyle(fontWeight: FontWeight.bold)
+                            ),
+                            subtitle: Text("ID: ${req['requestId']}"),
+                            trailing: isAccepted 
+                              ? ElevatedButton.icon(
+                                  onPressed: () => launchUrl(Uri.parse(req['navigationLink'])),
+                                  icon: const Icon(Icons.navigation),
+                                  label: const Text("Navigate"),
+                                  style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+                                )
+                              : ElevatedButton(
+                                  onPressed: () => ref.read(requestProvider.notifier).acceptDemand(req['requestId']),
+                                  style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+                                  child: const Text("Accept"),
+                                ),
                           ),
                         );
                       },

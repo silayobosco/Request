@@ -95,8 +95,22 @@ class RequestNotifier extends StateNotifier<RequestState> {
   }
 
   void _identifyAsVendor() {
-    // For demo, we identify as one of our seeded vendors
-    _socketService.identifyAsVendor('vendor_gas_123'); 
+    // Identify as 'Makumbusho Gas Point' from our database
+    _socketService.identifyAsVendor('5e4fcc6b-b907-4cf1-820e-f33e28f2d47e'); 
+  }
+
+  void acceptDemand(String requestId) {
+    _socketService.acceptRequest(requestId, '5e4fcc6b-b907-4cf1-820e-f33e28f2d47e');
+    
+    // Mark the request as accepted locally
+    final updatedRequests = state.incomingRequests.map((req) {
+      if (req['requestId'] == requestId) {
+        return {...req, 'isAccepted': true};
+      }
+      return req;
+    }).toList();
+
+    state = state.copyWith(incomingRequests: updatedRequests);
   }
 
   Future<void> broadcastRequest(String category) async {

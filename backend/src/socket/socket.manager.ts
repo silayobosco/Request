@@ -26,6 +26,12 @@ export class SocketManager {
         console.log(`Vendor ${vendorId} unregistered`);
       });
 
+      // Vendor accepts a request
+      socket.on('accept_request', (data: { requestId: string, vendorId: string }) => {
+        console.log(`[Acceptance] Vendor ${data.vendorId} accepted request ${data.requestId}`);
+        // In a real app, we would notify the customer here
+      });
+
       socket.on('disconnect', () => {
         // Cleanup on disconnect
         for (const [vendorId, socketId] of this.activeVendors.entries()) {
